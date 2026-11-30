@@ -731,3 +731,50 @@ table.vg2 td.bi select[data-k]{min-width:140px;width:100%}
   .tsube-sel select,.tsube-btn,.tsube-sel.tek{font-size:15px;min-width:150px}
 }
 table.vg2 tr.cvyeni.kayitli td{background:var(--navy-soft)}
+
+/* ===== Telefonda veri girişi: dokununca seçilir (klavye açılmaz), mavi noktalar, liste / takvim kutusu, alt çubuk ===== */
+table.vg2.dk{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+table.vg2.dk-alt{margin-bottom:120px}
+table.vg2.dk td.rn[data-rn]:hover{background:var(--soft);color:var(--mut)}
+table.vg2.dk td.rn[data-rn].rsel{background:var(--accent-ink);color:#fff}
+table.vg2.dk td.bi{cursor:pointer;-webkit-tap-highlight-color:transparent}
+table.vg2.dk tr[data-r] td.bi,table.vg2.dk tr[data-key]>td{height:44px}
+table.vg2.dk td.bi input[readonly],table.vg2.dk td.bi select{pointer-events:none}
+table.vg2.dk td.bi input:not([readonly]){-webkit-user-select:text;user-select:text}
+table.vg2.dk td.bi select{-webkit-appearance:none;appearance:none;padding-right:44px}
+table.vg2.dk td.dk-uc{position:relative;z-index:2}
+.dk-tut{position:absolute;width:30px;height:30px;display:flex;align-items:center;justify-content:center;touch-action:none;z-index:4}
+.dk-tut::after{content:"";width:12px;height:12px;border-radius:50%;background:#2f6fdb;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.dk-tut.bas{left:-15px;top:-15px}.dk-tut.son{right:-15px;bottom:-15px}.dk-tut.son.kutulu{right:27px}
+td.rn .dk-tut.bas{left:50%;margin-left:-15px}td.rn .dk-tut.son{right:50%;margin-right:-15px}
+table.vg2.dk-sur .dk-tut,table.vg2.dk-sur .dk-kutu{pointer-events:none;opacity:0}
+.dk-kutu{position:absolute;top:0;bottom:0;right:0;width:42px;padding:0;border:0;border-radius:0 8px 8px 0;background:#2f6fdb;color:#fff;display:flex;align-items:center;justify-content:center;z-index:3;box-shadow:0 3px 10px rgba(20,35,70,.35)}
+.dk-kutu.dis{right:-42px}
+.dk-kutu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.dk-kutu svg.ok{fill:currentColor;stroke:none}
+#dkBar{position:fixed;left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:30;max-width:520px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(20,35,70,.28);padding:5px 8px 8px}
+#dkBar .bas{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mut);padding-left:4px}
+#dkBar .bas span{margin-right:auto}
+#dkBar .bas button{font:inherit;font-weight:800;color:var(--accent-ink);background:none;border:0;min-height:36px;min-width:38px;padding:0 8px}
+#dkBar .dz{display:flex;gap:6px;margin-top:2px}
+#dkBar .dz button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;font-size:12.5px;font-weight:700;color:var(--accent-ink);background:var(--navy-soft);border:0;border-radius:12px;padding:8px 0 7px}
+#dkBar .dz button.ana{background:var(--navy);color:#fff}
+#dkBar .dz button:disabled{opacity:.35}
+#dkBar svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.dk-bar #view{padding-bottom:130px}
+body.dk-bar .toast{bottom:calc(196px + env(safe-area-inset-bottom,0px))}
+body.dk-bar #kayitDurum{bottom:calc(196px + env(safe-area-inset-bottom,0px))!important}
+#dkDim{position:fixed;inset:0;z-index:64;background:rgba(8,14,26,.18)}
+#dkPen{position:fixed;z-index:65;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(20,35,70,.32);overflow:hidden}
+#dkPen .hd{flex:none;padding:11px 14px;background:var(--navy-soft);font-size:13px;font-weight:700;color:var(--mut)}
+#dkPen .ara{flex:none;margin:8px;padding:10px 12px;font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px}
+#dkPen .ls{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+#dkPen .ls button{display:block;width:100%;min-height:44px;text-align:left;font:inherit;font-size:15px;font-weight:600;color:var(--ink);background:none;border:0;border-top:1px solid var(--soft);padding:10px 14px}
+#dkPen .ls button.on{background:var(--navy);color:#fff}
+#dkPen .yok{padding:14px;color:var(--mut);font-size:14px}
+#dkPen .ayad{padding:10px 14px 0;text-align:center;font-weight:800;color:var(--ink)}
+#dkPen .tk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:8px 10px 12px;overflow:auto;min-height:0}
+#dkPen .tk span{text-align:center;font-size:11.5px;font-weight:700;color:var(--mut);padding:4px 0}
+#dkPen .tk button{height:40px;padding:0;font:inherit;font-size:15px;font-weight:600;color:var(--ink);background:var(--soft);border:0;border-radius:9px}
+#dkPen .tk button.on{background:var(--navy);color:#fff}
+/* Yan tutulan telefon (kısa ekran): alt çubuk tek sıraya iner, tabloyu daha az kapatır. */
+@media (max-height:520px){#dkBar{display:flex;align-items:center;gap:8px;padding:4px 8px}#dkBar .bas{flex:none}#dkBar .dz{flex:1;margin:0}#dkBar .dz button{flex-direction:row;justify-content:center;gap:6px;padding:9px 0}}
