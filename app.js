@@ -114,7 +114,7 @@ window.addEventListener('beforeunload',e=>{if(KAYIT.n>0){e.preventDefault();e.re
 /* ================= Sürüm kontrolü =================
    sistem/surum.min: kayıt yapabilecek en eski uygulama sürümü. İşveren yeni sürümü açınca min yükselir; eski sürümle açık kalan
    telefonlar yazamaz, "yenileyin" ekranı görür (eski kodun hatalı kayıt yapması engellenir). Her yayında APP_SURUM bir artırılır. */
-const APP_SURUM=272;
+const APP_SURUM=273;
 /* ================= Durum ================= */
 const S={subeAdlari:{},user:null,me:null,meYuklendi:false,kurulumVar:null,subeler:{},subeIds:[],subeId:null,personel:[],haftalar:{},aylar:{},
   loaded:{personel:false,haftalar:false},tab:'cizelge',hafta:null,ay:null,
@@ -748,11 +748,14 @@ function selectSube(id){subs.sube.forEach(u=>u());subs.sube=[];S.tcler={};S.sube
 const byId=id=>document.getElementById(id);
 function subeBar(){if(S.subeIds.length<2||!['cizelge','personel','ay'].includes(S.tab))return'';
   return `<div class="ptsube sbar"><span class="ptcap">Şube</span><div class="ptsel"><select id="subeSecim" aria-label="Şube seç">${S.subeIds.map(id=>`<option value="${esc(id)}" ${id===S.subeId?'selected':''}>${esc(S.subeler[id].ad)}</option>`).join('')}</select></div></div>`;}
-// Başlığı dondurulmuş tablolar kendi içinde kayar; aynı ekran yeniden çizilince kaydırma yeri korunur.
+// Başlığı dondurulmuş tablolar kendi içinde kayar; aynı ekran yeniden çizilince kaydırma yeri korunur: tablonun içindeki yer ve tablonun ekrandaki yeri.
+// Yer, tablo son boyunu aldıktan (tabloSigdir) sonra geri konur; ara boylarda tarayıcı kaydırmayı kırpar.
 let SCR_K='';
-function view(html,after){const sk=[S.tab,S.subeId,S.pgor,S.pt&&S.pt.sube,S.pt&&S.pt.gorunum,S.ay,S.ynt].join('|');const eskiW=SCR_K===sk?[...document.querySelectorAll('#view .tbl-wrap.dondur')].map(w=>[w.scrollLeft,w.scrollTop]):[];SCR_K=sk;const ap=document.querySelector('.app');if(ap){ap.classList.toggle('wide',(S.tab==='puantaj'&&!!S.pt.sube)||['cizelge','personel','ay'].includes(S.tab));ap.classList.toggle('ptd',S.tab==='puantaj'&&!!S.pt.sube);}kilitTakip();byId('view').innerHTML=subeBar()+kilitBandi()+html;
-  if(eskiW.length)document.querySelectorAll('#view .tbl-wrap.dondur').forEach((w,i)=>{const o=eskiW[i];if(o){w.scrollLeft=o[0];w.scrollTop=o[1];}});
-  after&&after();kilitUygula();dondurUstAyarla();notlariTopla();tabloSigdir();
+function view(html,after){const sk=[S.tab,S.subeId,S.pgor,S.pt&&S.pt.sube,S.pt&&S.pt.gorunum,S.ay,S.ynt].join('|');const eskiT=SCR_K===sk?[...document.querySelectorAll('#view .tbl-wrap.dondur')]:[];const eskiW=eskiT.map(w=>[w.scrollLeft,w.scrollTop]);const eskiY=window.scrollY;const eskiUst=eskiT.length?eskiT[0].getBoundingClientRect().top:0;SCR_K=sk;const ap=document.querySelector('.app');if(ap){ap.classList.toggle('wide',(S.tab==='puantaj'&&!!S.pt.sube)||['cizelge','personel','ay'].includes(S.tab));ap.classList.toggle('ptd',S.tab==='puantaj'&&!!S.pt.sube);}kilitTakip();byId('view').innerHTML=subeBar()+kilitBandi()+html;
+  const geriKoy=()=>document.querySelectorAll('#view .tbl-wrap.dondur').forEach((w,i)=>{const o=eskiW[i];if(o){w.scrollLeft=o[0];w.scrollTop=o[1];}});
+  geriKoy();after&&after();kilitUygula();dondurUstAyarla();notlariTopla();tabloSigdir();
+  // Sayfa kaydırılmışsa tablo ekranda aynı yerde kalır (üstteki uyarı satırları azalıp çoğalsa da). Yeni açılan hücre görünür kalır.
+  if(eskiW.length){geriKoy();const w=document.querySelector('#view .tbl-wrap.dondur');if(w&&eskiY>0)window.scrollBy(0,w.getBoundingClientRect().top-eskiUst);odakGoster();}
   // Veri girişi yeni açıldığında (ekran değiştiğinde) tablo en alttaki boş satıra insin; yeniden çizimde kaydırma yerinde kalır (yukarıdaki geri yükleme).
   if(!eskiW.length){const g=document.querySelector('#view #vGrid,#view #cvGrid');const w=g&&g.closest('.tbl-wrap');if(w)w.scrollTop=w.scrollHeight;}}
 // Puantaj ekranı: tablonun altındaki / üstündeki bilgi notları "ⓘ N not" düğmesinde toplanır (basınca açılır). Hata uyarıları (kırmızı), kilit bandı,
@@ -769,9 +772,13 @@ function notlariTopla(){if(!(S.tab==='puantaj'&&S.pt.sube))return;const v=byId('
   const dr=bar.querySelector('.ptdurum');if(dr)bar.insertBefore(b,dr);else bar.appendChild(b);}
 // Puantaj tabloları: sayfa kaymaz, sadece tablo kayar (tek kaydırma). Tablo ekranın kalanını kaplar; altında kalan içerik (not, düğme, alt boşluk) için yer bırakılır.
 function tabloSigdir(){if(!(S.tab==='puantaj'&&(S.pt.sube||S.pt.coklu)))return;const w=document.querySelector('#view .tbl-wrap.dondur');if(!w)return;
-  w.style.maxHeight='none';const r=w.getBoundingClientRect();const ust=r.top+window.scrollY;const alt=document.documentElement.scrollHeight-(r.bottom+window.scrollY);
-  const h=Math.max(220,Math.floor(window.innerHeight-ust-alt));w.style.maxHeight=h+'px';}
-{let _rt=null;window.addEventListener('resize',()=>{clearTimeout(_rt);_rt=setTimeout(tabloSigdir,120);});}
+  // Ölçmek için tablo bir an tam boyuna açılır; bu sırada kaydırma sıfırlanır, o yüzden yer saklanıp geri konur.
+  const sl=w.scrollLeft,st=w.scrollTop,sy=window.scrollY;w.style.maxHeight='none';const r=w.getBoundingClientRect();const ust=r.top+window.scrollY;const alt=document.documentElement.scrollHeight-(r.bottom+window.scrollY);
+  const h=Math.max(220,Math.floor(window.innerHeight-ust-alt));w.style.maxHeight=h+'px';w.scrollLeft=sl;w.scrollTop=st;if(window.scrollY!==sy)window.scrollTo(window.scrollX,sy);}
+// Yazılan hücre tablonun görünen kısmında değilse oraya kaydırılır.
+function odakGoster(){const a=document.activeElement;if(a&&a.matches&&a.matches('#view .tbl-wrap.dondur input,#view .tbl-wrap.dondur select'))a.scrollIntoView({block:'nearest',inline:'nearest'});}
+// Ekran boyu değişince (telefonda klavye açılıp kapanınca) tablo yeniden boyutlanır, bulunulan satır kaybolmaz.
+{let _rt=null;window.addEventListener('resize',()=>{clearTimeout(_rt);_rt=setTimeout(()=>{tabloSigdir();odakGoster();},120);});}
 // "Bölmeleri dondur": tablo başındaki toplam satırı (tbody tr.tot.ust) başlık satırının hemen altında sabit kalır.
 function dondurUstAyarla(){document.querySelectorAll('#view .tbl-wrap.dondur table.pt').forEach(t=>{const r=t.querySelector('tbody tr.tot.ust');if(!r)return;const th=t.querySelector('thead tr:first-child th');const h=th?th.getBoundingClientRect().height:0;r.querySelectorAll('td').forEach(c=>c.style.top=h+'px');});}
 // Ekrandaki tablonun isimlerini (filtre ve sıralama neyse o sırayla) alt alta panoya kopyalar: veri girişinde Ad soyad sütununa yapıştırmak için.
