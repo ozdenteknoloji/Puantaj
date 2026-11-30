@@ -114,7 +114,7 @@ window.addEventListener('beforeunload',e=>{if(KAYIT.n>0){e.preventDefault();e.re
 /* ================= Sürüm kontrolü =================
    sistem/surum.min: kayıt yapabilecek en eski uygulama sürümü. İşveren yeni sürümü açınca min yükselir; eski sürümle açık kalan
    telefonlar yazamaz, "yenileyin" ekranı görür (eski kodun hatalı kayıt yapması engellenir). Her yayında APP_SURUM bir artırılır. */
-const APP_SURUM=274;
+const APP_SURUM=275;
 /* ================= Durum ================= */
 const S={subeAdlari:{},user:null,me:null,meYuklendi:false,kurulumVar:null,subeler:{},subeIds:[],subeId:null,personel:[],haftalar:{},aylar:{},
   loaded:{personel:false,haftalar:false},tab:'cizelge',hafta:null,ay:null,
@@ -1938,6 +1938,7 @@ function renderCokluIc(){const ak=S.ay;const L=S.pt.coklu;const key=ak+'|'+L.joi
         deger:(r,c)=>{const x=veriSatiri(r)||{};return c===0?trTarihCoz(x.tarih):x[KS[c]];},
         secenekler:(r,c)=>{const x=veriSatiri(r)||{};if(c===1)return L.map(id=>({v:id,ad:subeAdi(id)}));if(c===3)return turlar.map(t=>({v:t.k,ad:t.ad}));
           const A2=x.sube?[...new Set(kisiL(x.sube).map(p=>adBuyuk(p.ad)))].sort((a,b)=>a.localeCompare(b,'tr')):adListe;return A2.map(a=>({v:a,ad:a}));},
+        miktar:r=>{const t=satir(r);if(!t)return'';return t.classList.contains('cvyeni')?deg(r,4):(VR[r]||{}).miktar;},
         koy:(r,c)=>{const key=satir(r).dataset.key;return val=>{if(window.__cv)window.__cv.deger(key,c,val);};},
         kapat:()=>secimKoy(null),
         kopyala:()=>{const A=aralik();if(!A)return;const M=[];for(let r=A.r0;r<=A.r1;r++){const s2=[];for(let c=A.c0;c<=A.c1;c++)s2.push(deg(r,c));M.push(s2.join('\t'));}
@@ -2165,7 +2166,9 @@ function dkTablo(o){const g=o.grid;const son=o.kolonlar.length-1;
     let bar=byId('dkBar');if(!bar){bar=document.createElement('div');bar.id='dkBar';document.body.appendChild(bar);}document.body.classList.add('dk-bar');
     const baslik=!A?'Son işlem':tam?`${A.r1-A.r0+1} satır seçili`:tek?`${o.kolonlar[A.c0].ad} seçili`:`${(A.r1-A.r0+1)*(A.c1-A.c0+1)} hücre seçili`;
     const dg=(id,ik,ad,cls,pasif)=>`<button type="button" id="${id}" class="${cls||''}" ${pasif?'disabled':''}>${dkSvg(ik)}${ad}</button>`;
-    bar.innerHTML=`<div class="bas"><span>${baslik}</span>${geriVar?'<button type="button" id="dkGeri">↶ Geri al</button>':''}<button type="button" id="dkKapa" aria-label="Seçimi kaldır">✕</button></div>${A?`<div class="dz">${dg('dkYaz','yaz','Yaz','ana',!yazilir)}${dg('dkKop','kop','Kopyala')}${dg('dkYap','yap','Yapıştır','',!o.yapistirOk(A))}${dg('dkSil','sil',tam?'Satır sil':'Sil','',!o.silOk(A))}</div>`:''}`;
+    // Excel'deki gibi: iki ya da daha çok Miktar hücresi seçiliyse sağda küçük toplam.
+    let toplam='';const mc=o.kolonlar.findIndex(k=>k.ad==='Miktar');if(A&&A.c0<=mc&&A.c1>=mc){let n=0,t=0;for(let r=A.r0;r<=A.r1;r++){const m=String(o.miktar(r)??'');if(!/\d/.test(m))continue;const x=sayi(m);if(isFinite(x)){n++;t+=x;}}if(n>1)toplam=`<em class="dk-top">Toplam ${fmt(t)}</em>`;}
+    bar.innerHTML=`<div class="bas"><span>${toplam?baslik.replace(' seçili',''):baslik}</span>${toplam}${geriVar?'<button type="button" id="dkGeri">↶ Geri al</button>':''}<button type="button" id="dkKapa" aria-label="Seçimi kaldır">✕</button></div>${A?`<div class="dz">${dg('dkYaz','yaz','Yaz','ana',!yazilir)}${dg('dkKop','kop','Kopyala')}${dg('dkYap','yap','Yapıştır','',!o.yapistirOk(A))}${dg('dkSil','sil',tam?'Satır sil':'Sil','',!o.silOk(A))}</div>`:''}`;
     byId('dkKapa').onclick=()=>{S.pt.dkSon=null;o.kapat();};const gb=byId('dkGeri');if(gb)gb.onclick=()=>o.geri.yap();if(!A)return;
     byId('dkYaz').onclick=()=>ac(A.r0,A.c0,true);byId('dkKop').onclick=()=>o.kopyala();byId('dkYap').onclick=yapistirDugme;byId('dkSil').onclick=()=>o.sil(o.aralik(),tam);}
   // Mavi noktayı sürükleme: karşı köşe sabit kalır, parmağın altındaki hücreye kadar seçilir; kenara gelince tablo kayar.
@@ -2438,6 +2441,7 @@ function veriGirisiBagla(V){const ak=V.ak,sid=S.subeId;const DK=dokunmatikMi();l
       aralik,aralikKoy:R=>{S.pt.vsel=R;selCiz();},sec:(r,c)=>sec(r,c),satirSec:r=>satirSec(r,false),ciz:()=>selCiz(),
       td:(r,c)=>{const el=hucreEl(r,c);return el&&el.closest('td');},rnTd:r=>grid.querySelector(`tr[data-r="${r}"] td.rn`),
       konum:t=>konum(t),rnKonum:t=>{const x=t.closest('td.rn[data-rn]');return x?+x.dataset.rn:null;},satirNo:tr=>tr.dataset.r!=null?+tr.dataset.r:null,
+      miktar:r=>{const t=sat(r),v=t&&veri0().find(x=>x.id===t.dataset.vid);return v?alan(v,3):'';},
       kimlik:r=>sat(r).dataset.vid,yazilabilir:(r,c)=>!kapali(hucreEl(r,c)),neden:()=>kilitBaskasi()?kilitMesaj():'Bu hücre kilitli.',
       duzenleniyor:()=>duzenleniyor(),klavyeAc:(r,c)=>duzenle(r,c),
       kim:r=>{const v=veri0().find(x=>x.id===sat(r).dataset.vid);return(v&&alan(v,1))||'Satır '+(r+1);},
