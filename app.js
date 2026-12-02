@@ -81,7 +81,7 @@ const DURUM={taslak:{ad:'Taslak',c:'mut'},sube_onay:{ad:'Şube onayladı',c:'war
 // Ay onaylı mı (bölge onayı ya da işverenin kesin kapanışı). Kesin kapanan ayda hiçbir şey değişmez: rakamlar kapanış anındaki halleriyle saklanır.
 const onayli=d=>d==='bolge_onay'||d==='kesin';
 const kesinAy=d=>((S.aylar[ayKey(d)]||{}).durum)==='kesin';
-const VARSAYILAN={ad:'Şube',acilis:'11:00',kapanis:'00:30',gunluk:8.5,haftalik:51,fmYontem:'sabit',fmUcret:165,fmDonem:'hafta'};
+const VARSAYILAN={ad:'Şube',acilis:'11:00',kapanis:'00:30',gunluk:8.5,haftalik:51,fmYontem:'sabit',fmUcret:165,fmDonem:'hafta',paketYakinUzak:false,paketFiyat:0,paketYakin:0,paketUzak:0,odemeDonemleri:[{b:1,e:15},{b:16,e:0}]};
 
 /* ================= Firebase ================= */
 const ayarliMi=!String(firebaseConfig.apiKey||'').startsWith('BURAYA');
@@ -114,7 +114,7 @@ window.addEventListener('beforeunload',e=>{if(KAYIT.n>0){e.preventDefault();e.re
 /* ================= Sürüm kontrolü =================
    sistem/surum.min: kayıt yapabilecek en eski uygulama sürümü. İşveren yeni sürümü açınca min yükselir; eski sürümle açık kalan
    telefonlar yazamaz, "yenileyin" ekranı görür (eski kodun hatalı kayıt yapması engellenir). Her yayında APP_SURUM bir artırılır. */
-const APP_SURUM=275;
+const APP_SURUM=276;
 /* ================= Durum ================= */
 const S={subeAdlari:{},user:null,me:null,meYuklendi:false,kurulumVar:null,subeler:{},subeIds:[],subeId:null,personel:[],haftalar:{},aylar:{},
   loaded:{personel:false,haftalar:false},tab:'cizelge',hafta:null,ay:null,
@@ -187,11 +187,17 @@ const puantajYetki=()=>isIsveren()||isBolge();
 /* ================= Hesaplar ================= */
 function sube(id){const o=Object.assign({},VARSAYILAN,S.subeler[id||S.subeId]||{});o.haftalik=Math.round(o.gunluk*6*100)/100;return o;}// haftalık mesai = günlük × 6 (ayrı ayar yok)
 // Hesaba giren şube ayarları aya göre: ayarGecmis {"2026-11": {gunluk, fmUcret, …}} = "o aydan itibaren". Ayar değişince önceki aylar eski ayarla kalır.
-const AYAR_ALANLARI=['gunluk','fmYontem','fmUcret','fmDonem'];
-function subeAyari(id,ak){const sb=sube(id);const g=sb.ayarGecmis;if(!g||!ak)return sb;const k=Object.keys(g).filter(x=>x<=ak).sort().pop();if(!k)return sb;const r={...sb,...g[k]};r.haftalik=Math.round(r.gunluk*6*100)/100;return r;}
+const AYAR_ALANLARI=['gunluk','fmYontem','fmUcret','fmDonem','paketYakinUzak','paketFiyat','paketYakin','paketUzak','odemeDonemleri'];
+const PAKET_ALANLARI=['paketYakinUzak','paketFiyat','paketYakin','paketUzak','odemeDonemleri'];// geçmişte kaydı olmayan aylar eski (varsayılan) düzenle hesaplanır, bugünkü fiyat geriye işlemez
+function subeAyari(id,ak){const sb=sube(id);const g=sb.ayarGecmis;if(!g||!ak)return sb;const k=Object.keys(g).filter(x=>x<=ak).sort().pop();if(!k)return sb;const r={...sb,...Object.fromEntries(PAKET_ALANLARI.map(f=>[f,VARSAYILAN[f]])),...g[k]};r.haftalik=Math.round(r.gunluk*6*100)/100;return r;}
+// Kurye ödeme dönemleri: ayın sabit günleri (örn. 1–15, 16–son gün). e=0 ya da ay sonunu aşan bitiş = ayın son günü.
+function odemeDonemleri(sb,ak){const y=+ak.slice(0,4),m=+ak.slice(5);const son=new Date(y,m,0).getDate();const L=Array.isArray(sb.odemeDonemleri)&&sb.odemeDonemleri.length?sb.odemeDonemleri:VARSAYILAN.odemeDonemleri;const out=[];
+  L.forEach(d=>{const b=+d.b;if(!(b>=1)||b>son)return;let e=+d.e;if(!(e>0)||e>son)e=son;if(e<b)return;out.push({b,e,ad:`${b}–${e} ${AY[m-1]}`,tarih:ak+'-'+String(e).padStart(2,'0')});});return out;}
+const pkId=(pid,ak,b)=>`pk_${pid}_${ak}_${b}`;
+function paketGecmisYazi(id){const g=(S.subeler[id]||{}).ayarGecmis;if(!g)return'';return Object.keys(g).sort().filter(k=>{const r=g[k];return r.paketFiyat!=null&&(k!==BASLANGIC_AY||sayi(r.paketFiyat)||sayi(r.paketYakin)||sayi(r.paketUzak));}).map(k=>{const r=g[k];return `${ayAdi(k)}: ${r.paketYakinUzak?`yakın ${tl0(sayi(r.paketYakin))} · uzak ${tl0(sayi(r.paketUzak))}`:tl0(sayi(r.paketFiyat))}`;}).join(', ');}
 function ayarGecmisYama(id,yeni){const s0=sube(id);if(!S.subeler[id])return{};const ak0=ayKey(today());const ak=ak0<BASLANGIC_AY?BASLANGIC_AY:ak0;const g={...(s0.ayarGecmis||{})};
   const al=o=>Object.fromEntries(AYAR_ALANLARI.map(k=>[k,o[k]??VARSAYILAN[k]??null]));const simdi=subeAyari(id,ak);
-  if(!AYAR_ALANLARI.some(k=>yeni[k]!==undefined&&yeni[k]!==simdi[k]))return{};
+  if(!AYAR_ALANLARI.some(k=>yeni[k]!==undefined&&JSON.stringify(yeni[k])!==JSON.stringify(simdi[k])))return{};
   if(!Object.keys(g).length)g[BASLANGIC_AY]=al(s0);// ilk değişiklik: o güne kadarki ayarlar başlangıçtan itibaren geçerli kalır
   g[ak]=al({...simdi,...yeni});return{ayarGecmis:g};}
 function cellOf(pid,wid,i,H=S.haftalar){const w=H[wid];const c=w&&w.cells&&w.cells[pid];const v=c?c[String(i)]:null;return v==null?null:v;}
@@ -583,7 +589,7 @@ function setWeek(wid,cells,kadro,pushUndo=true,logla=true){const DEL_ALAN=delete
     if(geri&&S.subeId===sid){render();toast(sonC?`${geri} hücre yazılmadı: ${RED_NEDEN}. ${cakismaMesaj(...sonC)}`:'Bazı günler diğer şubeye işlenemedi, tekrar dene.');}kapaliHaftaGuncelle(wid,sid);});
   return red;}
 
-const RED_NEDEN='şube saatleri dışında, yarım saat değil ya da kişi o gün başka şubede';
+const RED_NEDEN='şube saatleri dışında, yarım saat değil, kişi o gün başka şubede ya da "Part boş" part-time olmayan kişiye yazılmış';
 
 /* ================= Hareket geçmişi =================
    Hafta başladıktan sonra (pazartesi 00:00'dan itibaren) çizelgede yapılan her hücre değişikliği kaydedilir: kim, ne zaman, kimin hangi günü, eski → yeni.
@@ -909,7 +915,7 @@ function selAralik(){if(!SEL)return null;return{r0:Math.min(SEL.r0,SEL.r1),r1:Ma
 function selCiz(){document.querySelectorAll('.cell.sel').forEach(x=>x.classList.remove('sel'));const A=selAralik();if(!A||SEL.wid!==S.hafta)return;
   document.querySelectorAll('.cell[data-r]').forEach(x=>{const r=+x.dataset.r,c=+x.dataset.c;if(r>=A.r0&&r<=A.r1&&c>=A.c0&&c<=A.c1)x.classList.add('sel');});}
 function secimAktif(){if(S.tab!=='cizelge'||!SEL||SEL.wid!==S.hafta||byId('sheetRoot').innerHTML)return false;const a=document.activeElement;return !(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));}
-const KOD_EXCEL={HT:'HAF. İZİN',UI:'ÜCR. İZİN',YI:'YILLIK İZİN',R:'RAPOR',B:'BAYRAM',D:'DİĞER',CG:'ÇALIŞMA GÜNÜ DEĞİL'};
+const KOD_EXCEL={HT:'HAF. İZİN',UI:'ÜCR. İZİN',YI:'YILLIK İZİN',R:'RAPOR',B:'BAYRAM',D:'DİĞER',CG:'PART BOŞ'};
 function secimTSV(){const A=selAralik();const out=[];for(let r=A.r0;r<=A.r1;r++){const row=[];for(let c=A.c0;c<=A.c1;c++){const v=cellOf(rowPid(ROWS[r],c),S.hafta,c);
   if(isShift(v))row.push(...v.split('-'));else if(v&&KOD[v])row.push(KOD_EXCEL[v],'');else row.push('','');}out.push(row.join('\t'));}return out.join('\r\n');}
 function hucreCoz(a,b){a=String(a??'').trim();b=String(b??'').trim();if(!a&&!b)return null;const ust=a.toLocaleUpperCase('tr-TR').replace(/\s+/g,' ');
@@ -2586,12 +2592,29 @@ function odemePanel(pid){if(kilitEngel()||kesinEngel())return;const V=ptVerisi()
     msSecHtml=`<label class="field" style="grid-column:1/-1"><span>Maaşın ödendiği şube · ${ayAdi(V.ak)} ayından itibaren</span><select id="oMs" ${V.kilitli?'disabled':''}>${ids.map(i=>`<option value="${esc(i)}" ${i===ms0?'selected':''}>${esc(subeAdi(i))}${i===sgk?' (SGK)':i===ana?' (çalıştığı)':''}</option>`).join('')}</select></label>
      <p class="note" style="grid-column:1/-1;margin-top:0">${V.kilitli?'Bu ay onaylı, bu ay için değiştirilemez. ':''}Değiştirirseniz bu ay ve sonrası için geçerli olur; önceki aylar değişmez. Muhasebe ${esc(subeAdi(sgk||ana))}'de kalır.${gy?' Geçmiş: '+esc(gy):''}</p>`;}
   let fmModD=s.fmMod==='elle'&&s.fmBirim!==undefined?'elle':'maas';
+  // Paket başı kurye: şubenin ödeme dönemlerine göre paket sayıları; kaydedince tutar veri girişine "Paket primi" satırı olarak gider.
+  const sbP=V.sb,yuP=!!sbP.paketYakinUzak,fyT=sayi(sbP.paketFiyat),fyY=sayi(sbP.paketYakin),fyU=sayi(sbP.paketUzak);const fiyatYok=yuP?!(fyY>0||fyU>0):!(fyT>0);
+  const dnP=esnaf?[]:odemeDonemleri(sbP,V.ak);const pkEski=d=>((V.D.veri||[]).find(r=>r.id===pkId(pid,V.ak,d.b)))||null;
+  const pkSay=(d,al)=>{const e=pkEski(d);return e&&e.pk&&e.pk[al]?e.pk[al]:'';};
+  const pkOku=()=>dnP.map(d=>{const g=id=>{const el=byId(id);return el?Math.max(0,sayi(el.value)):0;};const y=yuP?g('oPk_y_'+d.b):0,u=yuP?g('oPk_u_'+d.b):0,sn=yuP?0:g('oPk_s_'+d.b);const tutar=Math.round((yuP?y*fyY+u*fyU:sn*fyT)*100)/100;return{d,y,u,s:sn,tutar,bos:!(y||u||sn),yazi:yuP?`${y} yakın, ${u} uzak`:`${sn} paket`};});
+  const pkAyni=(e,q)=>!!e&&!!e.pk&&(e.pk.y||0)===q.y&&(e.pk.u||0)===q.u&&(e.pk.s||0)===q.s;
+  const pkModUyar=(e)=>!!e&&!!e.pk&&(yuP?('y' in e.pk||'u' in e.pk):('s' in e.pk));
+  // Her dönem için: yazılacak / silinecek satır ve toplam fark (hesap önizlemesi için)
+  const pkPlan=(adP,kim,z)=>{const deg=[],sil=[];let fark=0;pkOku().forEach(q=>{const e=pkEski(q.d);const eskiM=e?sayi(e.miktar):0;
+      if(e&&pkAyni(e,q)){return;}/* sayı değişmedi: veri girişinde elle düzeltilmiş tutara dokunma */
+      if(q.bos){if(e&&pkModUyar(e)){sil.push(e.id);fark-=eskiM;}return;}
+      deg.push({id:pkId(pid,V.ak,q.d.b),sira:e?e.sira:yeniSira(),tarih:q.d.tarih,ad:adP,pid,tur:'PP',miktar:q.tutar,aciklama:`Karttan geldi · ${q.d.ad} · ${q.yazi}`,kim,zaman:z,pk:{b:q.d.b,e:q.d.e,...(yuP?{y:q.y,u:q.u}:{s:q.s})}});fark+=q.tutar-eskiM;});return{deg,sil,fark};};
+  const pkHtml=esnaf?'':`<div id="oPkW" style="grid-column:1/-1" ${tip==='paket'?'':'hidden'}><span class="lbl">Paket sayıları · ${esc(subeAdi(S.subeId))}</span>
+    ${fiyatYok?`<p class="note" style="margin:0 0 6px"><b>Bu şubenin paket fiyatı girilmemiş.</b> Ayarlar → Şubeler → şube sayfasından girin.</p>`:`<p class="note" style="margin:0 0 6px">${yuP?`Yakın ${tl0(fyY)} · uzak ${tl0(fyU)}`:`Paket başı ${tl0(fyT)}`} (${esc(ayAdi(V.ak))} fiyatı)</p>`}
+    ${dnP.map(d=>`<div style="margin-bottom:8px"><b style="font-size:13px">${esc(d.ad)}</b><div class="fgrid">${yuP?inp('oPk_y_'+d.b,'Yakın paket sayısı',pkSay(d,'y'))+inp('oPk_u_'+d.b,'Uzak paket sayısı',pkSay(d,'u')):inp('oPk_s_'+d.b,'Paket sayısı',pkSay(d,'s'))}</div></div>`).join('')}
+    <p class="note" style="margin:0">Kaydedince her dönemin tutarı veri girişine "Paket primi" satırı olarak eklenir; sayıyı değiştirirseniz satır güncellenir, boşaltırsanız silinir.</p></div>`;
   openSheet(`<h2>${esc(x.sol.ad)}</h2><div class="sub">${ayAdi(V.ak)} · ${esc(x.sol.sekil)} · ${esnaf?'paket başı':x.sol.gun+' bordro günü'+(x.sol.hakGun!=null&&x.sol.hakGun!==x.sol.gun?` · ${x.sol.hakGun} çalışılan gün`:'')}${x.sol.fmSaat&&!esnaf?' · fazla mesai '+sg(x.sol.fmSaat)+' sa':''}${x.sol.sekil==='Part'?` · çizelgede ${fmt(x.sol.calisilanSaat||0)} sa`:''}</div>
    <div class="fgrid">${esnaf?inp('oPs','Paket sayısı',s.paketSayisi)+inp('oPu','Paket başı ücret (₺)',s.paketUcret,''):`<div style="grid-column:1/-1"><span class="lbl">Ücret şekli</span><div class="seg" id="oSekil">${(maasDisi?[['maas','Maaşı başka şubede'],...(kuryeMi?[['paket','Paket başı']]:[]),['saat','Saatlik']]:[['maas','Maaşlı'],...(kuryeMi?[['paket','Paket başı']]:[]),['saat','Saatlik']]).map(([k,a])=>`<button data-v="${k}" class="${tip===k?'on':''}">${a}</button>`).join('')}</div></div>
      ${esnaf?'':`<p class="note" style="grid-column:1/-1;margin:-4px 0 0">Ücret şeklini değiştirirseniz ${esc(ayAdi(V.ak))} ayından itibaren geçerli olur; önceki aylar değişmez.${ucretTipYazi(S.personel.find(q=>q.id===pid))?' Geçmiş: '+esc(ucretTipYazi(S.personel.find(q=>q.id===pid))):''}</p>`}
      <div id="oNetW" style="grid-column:1/-1" ${tip==='maas'&&!maasDisi?'':'hidden'}>${inp('oNet',`Anlaşılan aylık net (₺) · ${ayAdi(V.ak)} ayından itibaren`,x.net,'örn. 50000')}<p class="note" style="margin-top:0">Değiştirirseniz bu ay ve sonrası için geçerli olur; önceki aylar değişmez.${ucretGecmisi('netGecmis',pid)?' Geçmiş: '+esc(ucretGecmisi('netGecmis',pid)):''}</p></div>
      <p class="note" id="oMdNot" style="grid-column:1/-1" ${tip==='maas'&&maasDisi?'':'hidden'}>Maaşı ${esc(x.sol.odemeSube||'SGK şubesinin')} puantajında. Burada sadece bu şubede yaptığı fazla mesai ve buraya ait primler hesaplanır.</p>
      <p class="note" id="oPbNot" style="grid-column:1/-1" ${tip==='paket'?'':'hidden'}>Paket başı: kazanç paket primleridir. Paket primlerini Veri girişinden "Paket primi" olarak girin; bankaya yatan, ara ödeme ve avans düşülür, kalan elden ödenir. Fazla mesai hesaplanmaz.</p>
+     ${pkHtml}
      <div id="oSaatW" style="grid-column:1/-1" ${tip==='saat'?'':'hidden'}>${inp('oSaat',`Saat ücreti (₺) · ${ayAdi(V.ak)} ayından itibaren`,us0.saatUcret||'','örn. 120')}<p class="note" style="margin-top:0">Saatler mesai çizelgesinden ayın 1'i ile son günü arasında otomatik alınır (bu ay ${fmt(x.sol.calisilanSaat||0)} sa, sadece bu şubedeki saatler). Eksik ya da fazla varsa Veri girişine "Çalışılan saat" türüyle + ya da − saat girin. Hak ediş = saat × ücret; bankaya yatan, ara ödeme ve avans düşülür. Fazla mesai hesaplanmaz.</p></div>`}
    ${!esnaf&&V.sb.fmYontem==='maas'?`<div id="oFmW" style="grid-column:1/-1" ${tip==='maas'?'':'hidden'}><span class="lbl">Fazla mesai</span><div class="seg" id="oFmS"><button data-v="maas" class="${fmModD==='elle'?'':'on'}">Maaşına göre</button><button data-v="elle" class="${fmModD==='elle'?'on':''}">Elle yaz</button></div><div id="oFmTW" ${fmModD==='elle'?'':'hidden'}>${inp('oFmT','Fazla mesai saat ücreti (₺)',s.fmBirim||'','örn. 220')}</div><p class="note" id="oFmH" style="margin-top:4px"></p></div>`:''}
    ${!esnaf&&V.sb.fmYontem!=='maas'?`<div id="oFoW" style="grid-column:1/-1" ${tip==='maas'?'':'hidden'}>${inp('oFo',`Özel fazla mesai saat ücreti (₺) · ${ayAdi(V.ak)} ayından itibaren`,us0.fmOzel||'','boşsa şube ücreti: '+(sayi(V.sb.fmUcret)||'-'))}<p class="note" style="margin-top:0">Sadece bu kişi için. Boş bırakırsanız şubenin sabit ücreti uygulanır; bu ay ve sonrası için geçerli olur, önceki aylar değişmez.${ucretGecmisi('fmOzelGecmis',pid)?' Geçmiş: '+esc(ucretGecmisi('fmOzelGecmis',pid)):''}</p></div>`:''}
@@ -2602,15 +2625,16 @@ function odemePanel(pid){if(kilitEngel()||kesinEngel())return;const V=ptVerisi()
    <div class="calc" id="oCalc"></div><div id="oErr"></div><div class="row2"><button class="btn grow" id="oNo">Vazgeç</button><button class="btn primary grow" id="oOk">Kaydet</button></div>`,sh=>{
    const oku=()=>{const v=id=>{const e=byId(id);return e?e.value.trim():undefined;};const o={};if(esnaf){o.paketSayisi=v('oPs');o.paketUcret=v('oPu');}if(byId('oFmW')){const el=fmModD==='elle'&&tip==='maas';o.fmMod=el?'elle':'';o.fmBirim=el?(v('oFmT')||''):'';}return o;};
    const ekV=V.oz[pid]||{};
-   sh.querySelectorAll('#oSekil button').forEach(b=>b.onclick=()=>{tip=b.dataset.v;sh.querySelectorAll('#oSekil button').forEach(q=>q.classList.toggle('on',q===b));byId('oNetW').hidden=!(tip==='maas'&&!maasDisi);byId('oMdNot').hidden=!(tip==='maas'&&maasDisi);byId('oPbNot').hidden=tip!=='paket';byId('oSaatW').hidden=tip!=='saat';const fw=byId('oFmW');if(fw)fw.hidden=tip!=='maas';const fo=byId('oFoW');if(fo)fo.hidden=tip!=='maas';calc();});
+   sh.querySelectorAll('#oSekil button').forEach(b=>b.onclick=()=>{tip=b.dataset.v;sh.querySelectorAll('#oSekil button').forEach(q=>q.classList.toggle('on',q===b));byId('oNetW').hidden=!(tip==='maas'&&!maasDisi);byId('oMdNot').hidden=!(tip==='maas'&&maasDisi);byId('oPbNot').hidden=tip!=='paket';const pkw=byId('oPkW');if(pkw)pkw.hidden=tip!=='paket';byId('oSaatW').hidden=tip!=='saat';const fw=byId('oFmW');if(fw)fw.hidden=tip!=='maas';const fo=byId('oFoW');if(fo)fo.hidden=tip!=='maas';calc();});
    sh.querySelectorAll('#oFmS button').forEach(b=>b.onclick=()=>{fmModD=b.dataset.v;sh.querySelectorAll('#oFmS button').forEach(q=>q.classList.toggle('on',q===b));byId('oFmTW').hidden=fmModD!=='elle';if(fmModD==='elle'){const ti=byId('oFmT');if(ti&&!ti.value){const nn=byId('oNet')?sayi(byId('oNet').value):sayi(x.net);const r0=fmSaatUcreti(V.sb,nn,V.ak);if(r0)ti.value=String(r0);}}calc();});
    const usSimdi=()=>({tip,saatUcret:byId('oSaat')?sayi(byId('oSaat').value):0,fmOzel:byId('oFo')&&tip==='maas'?sayi(byId('oFo').value):0,ak:V.ak});
-   const calc=()=>{const o=oku();const fh=byId('oFmH');if(fh){const nn=byId('oNet')?sayi(byId('oNet').value):sayi(x.net);const fs=x.sol.fmSaat||0;fh.textContent=fmModD==='elle'?`Çizelgede ${sg(fs)} sa fazla mesai var. Saat ücretini kendiniz yazın.`:nn?`${tl0(nn)} ÷ 30 ÷ 9 = ${fmt(nn/30/9)} → ${tl0(fmSaatUcreti(V.sb,nn,V.ak))}/sa${V.ak>=FM_KUSURAT_AYI?' (küsurat atılır)':''} × ${sg(fs)} sa`:'Net maaş girilmedi, saat ücretini "Elle yaz" ile girin.';}const n=esnaf?0:byId('oNet')?sayi(byId('oNet').value):sayi(x.net);const ek2={...ekV,CP:(ekV.CP||0)+sayi(byId('oCiro').value)};const r=sagHesap(pid,x.sol,{...s,...o},n,V.sb,x.hes.devir,ek2,esnaf?{}:usSimdi(),otoKapi(V.ak,V.kilitli,V.kesin));const pb=r.pb;
+   const calc=()=>{const o=oku();const fh=byId('oFmH');if(fh){const nn=byId('oNet')?sayi(byId('oNet').value):sayi(x.net);const fs=x.sol.fmSaat||0;fh.textContent=fmModD==='elle'?`Çizelgede ${sg(fs)} sa fazla mesai var. Saat ücretini kendiniz yazın.`:nn?`${tl0(nn)} ÷ 30 ÷ 9 = ${fmt(nn/30/9)} → ${tl0(fmSaatUcreti(V.sb,nn,V.ak))}/sa${V.ak>=FM_KUSURAT_AYI?' (küsurat atılır)':''} × ${sg(fs)} sa`:'Net maaş girilmedi, saat ücretini "Elle yaz" ile girin.';}const n=esnaf?0:byId('oNet')?sayi(byId('oNet').value):sayi(x.net);const pkF=!esnaf&&tip==='paket'?pkPlan('','','').fark:0;const ek2={...ekV,CP:(ekV.CP||0)+sayi(byId('oCiro').value),PP:(ekV.PP||0)+pkF};const r=sagHesap(pid,x.sol,{...s,...o},n,V.sb,x.hes.devir,ek2,esnaf?{}:usSimdi(),otoKapi(V.ak,V.kilitli,V.kesin));const pb=r.pb;
      byId('oCalc').innerHTML=`${esnaf?`<div><span>Paket hak edişi</span><b>${tl(r.paketHak)}</b></div>`:pb?'':r.saat?`<div><span>Hak edilen (${fmt(r.saatSayi)} saat${r.saatSayi!==r.cizelgeSaat?` = çizelge ${fmt(r.cizelgeSaat)} ${r.saatSayi>r.cizelgeSaat?'+':'−'} ${fmt(Math.abs(r.saatSayi-r.cizelgeSaat))}`:''} × ${tl(r.saatUcret)})</span><b>${tl(r.hak)}</b></div>`:`<div><span>Hak edilen (net × ${x.sol.hakGun!=null?x.sol.hakGun:x.sol.gun}${x.sol.bayram>0?`+${fmt(x.sol.bayram)} bayram`:''}/30${x.sol.hakGun!=null&&x.sol.hakGun!==x.sol.gun?(x.sol.sekil==='Part'||x.sol.partGun>0?` · muhasebede part ${fmt(x.sol.gun)} gün`:x.sol.sgkYok?' · SGK yok':` · ${x.sol.hakGun-x.sol.gun} gün SGK öncesi`):''})</span><b>${tl(r.hak)}</b></div>`}<div><span>− Bankaya yatan</span><b>${tl(r.bankaya)}</b></div>${pb?(Math.abs(r.maasFarki)>0.004?`<div><span>± Maaş farkı (veri girişi)</span><b>${tl(r.maasFarki)}</b></div>`:''):`<div><span>= Maaş farkı</span><b>${tl(r.maasFarki)}</b></div>`}${Math.abs(r.ekOd||0)>0.004?`<div><span>± Ek ödeme / kesinti</span><b>${tl(r.ekOd)}</b></div>`:''}
        ${r.fmTl?`<div><span>+ Fazla mesai</span><b>${tl(r.fmTl)}</b></div>`:''}${r.paketPrimi?`<div><span>+ Paket primi</span><b>${tl(r.paketPrimi)}</b></div>`:''}${r.ciroPrimi?`<div><span>+ Ciro primi</span><b>${tl(r.ciroPrimi)}</b></div>`:''}${r.araOdeme?`<div><span>− Ara ödeme</span><b>${tl(r.araOdeme)}</b></div>`:''}${r.avans?`<div><span>− Avans${r.devirAvans?` (${tl(r.devirAvans)} geçen ay devri dahil)`:''}</span><b>${tl(r.avans)}</b></div>`:''}
        ${Math.abs(r.kalan-r.kalanHam)>0.004?`<div><span>Yuvarlama (5 ₺)</span><b>${tl(r.kalan-r.kalanHam)}</b></div>`:''}<div style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><span>Kalan ödeme</span><b class="${r.kalan<0?'neg':'pos'}">${tl(r.kalan)}</b></div>${r.kalan<0?'<div><span class="note" style="margin:0">Eksi tutar sonraki ayın ödemesinden düşülür.</span></div>':''}`;};
    sh.querySelectorAll('input').forEach(i=>i.oninput=calc);calc();byId('oNo').onclick=closeSheet;
    byId('oOk').onclick=async()=>{const o=oku();const tcv=byId('oTc').value.replace(/\D/g,'');if(tcv&&tcv.length!==11){byId('oErr').innerHTML='<div class="confirm">TC kimlik no 11 haneli olmalı.</div>';return;}
+     if(!esnaf&&tip==='paket'&&fiyatYok&&pkOku().some(q=>!q.bos)){byId('oErr').innerHTML='<div class="confirm">Bu şubenin paket fiyatı girilmemiş. Önce Ayarlar → Şubeler\'den fiyatı girin.</div>';return;}
      const sid=S.subeId,ak=V.ak;const sag=sagSonuclu(V,{[pid]:o});
      if(await kilitliMi(ptK(sid,ak)))return;
      try{const netEl=byId('oNet');const mlog=[];if(!esnaf){const u=usSimdi();if(u.tip!==us0.tip)mlog.push({alan:'ucret',eski:UCRET_AD[us0.tip]||us0.tip||'—',yeni:UCRET_AD[u.tip]||u.tip});if(u.tip==='saat'&&u.saatUcret!==us0.saatUcret)mlog.push({alan:'saat',eski:us0.saatUcret?tl0(us0.saatUcret):'—',yeni:u.saatUcret?tl0(u.saatUcret):'—'});
@@ -2627,14 +2651,14 @@ function odemePanel(pid){if(kilitEngel()||kesinEngel())return;const V=ptVerisi()
          if(netDeg){const m0=S.pt.maas||{};S.pt.maas={...m0,netGecmis:{...(m0.netGecmis||{}),[pid]:{...((m0.netGecmis||{})[pid]||{}),[ak]:netYeni}}};}setDoc(doc(db,'maaslar',sid),m,{merge:true}).catch(yazmaHatasi);}
        // Primler ve eski kayıtlı avans/prim tutarları veri girişine taşınır: veri tek yerde.
        const sonGun=ymd(new Date(+ak.slice(0,4),+ak.slice(5),0));const kim=S.me.adSoyad||S.me.kullaniciAdi||'';const z=new Date().toISOString();const adP=adBuyuk(x.sol.ad);
-       const satir=(tur,m,a)=>({id:Math.random().toString(36).slice(2,10),sira:yeniSira(),tarih:sonGun,ad:adP,pid,tur,miktar:m,aciklama:a,kim,zaman:z});const ek=[];
+       const satir=(tur,m,a)=>({id:Math.random().toString(36).slice(2,10),sira:yeniSira(),tarih:sonGun,ad:adP,pid,tur,miktar:m,aciklama:a,kim,zaman:z});const ek=[];const pkP=!esnaf&&tip==='paket'?pkPlan(adP,kim,z):{deg:[],sil:[],fark:0};
        if(sayi(byId('oCiro').value))ek.push(satir('CP',sayi(byId('oCiro').value),'Ödeme penceresinden'));
        const eskiS=sag[pid]||{};[['paketPrimi','PP'],['ciroPrimi','CP'],['avans','AV']].forEach(([f,t])=>{if(sayi(eskiS[f])){ek.push(satir(t,sayi(eskiS[f]),'Önceki kayıttan taşındı'));sag[pid]={...sag[pid],[f]:''};}});
-       const burada=sid===S.pt.sube&&ak===S.ay&&S.pt.doc;const veriY=[...((burada?S.pt.doc.veri:V.D.veri)||[]),...ek];if(burada)S.pt.doc={...S.pt.doc,veri:veriY};
+       const burada=sid===S.pt.sube&&ak===S.ay&&S.pt.doc;const pkIds=new Set([...pkP.deg.map(r=>r.id),...pkP.sil]);const veriY=[...((burada?S.pt.doc.veri:V.D.veri)||[]).filter(r=>!pkIds.has(r.id)),...pkP.deg,...ek];if(burada)S.pt.doc={...S.pt.doc,veri:veriY};
        const sag2=sagSonuclu({...V,D:{...V.D,sag,veri:veriY}});
-       veriYaz(sid,ak,{deg:Object.fromEntries(ek.map(r=>[r.id,r])),sil:[]},{...(V.kilitli?{}:{sube:sid,ay:ak}),sag:sagYama(sag2,[pid])},{kilitsiz:true});
+       veriYaz(sid,ak,{deg:Object.fromEntries([...ek,...pkP.deg].map(r=>[r.id,r])),sil:pkP.sil},{...(V.kilitli?{}:{sube:sid,ay:ak}),sag:sagYama(sag2,[pid])},{kilitsiz:true});
        const msEl=byId('oMs');let msMesaj='';if(pK&&msEl&&!msEl.disabled&&msEl.value&&msEl.value!==ms0){const ym=maasGecmisYama(pK,msEl.value,ak);if(ym){gecmisKaydet(pK,[{alan:'maasSube',eski:subeAdi(ms0),yeni:subeAdi(msEl.value),ak}]);Object.assign(pK,ym);setDoc(doc(db,'personel',pK.id),ym,{merge:true}).catch(yazmaHatasi);msMesaj=` Maaşı ${ayAdi(ak)} ayından itibaren ${subeAdi(msEl.value)} puantajında.`;}}
-       closeSheet();toast((ek.length?'Kaydedildi, primler veri girişine eklendi.':'Ödeme bilgileri kaydedildi.')+msMesaj);if(msMesaj)render();}
+       closeSheet();toast((ek.length||pkP.deg.length||pkP.sil.length?'Kaydedildi, primler veri girişine eklendi.':'Ödeme bilgileri kaydedildi.')+msMesaj);if(msMesaj)render();}
      catch(e){yazmaHatasi(e);}};});}
 
 /* ================= Muhasebe çıktısı ================= */
@@ -3133,7 +3157,7 @@ async function subeSil(id,btn,W){
     await b.commit();S.personel=S.personel.filter(p=>p.anaSube!==id);closeSheet();toast(`${ad} şubesi bütün verisiyle silindi.`);
   }catch(e){console.error(e);geri('Şube silinemedi, bir kısmı silinmiş olabilir. Tekrar Şubeyi sil\'e basarak kalanları silebilirsiniz. ('+esc(e.message||e.code||'')+')');}}
 function subePanel(id){const s=id?sube(id):{...VARSAYILAN,ad:''};
-  openSheet(`<h2>${id?'Şube ayarları':'Yeni şube'}</h2><div class="sub">Vardiya renkleri ve fazla mesai bu ayarlara göre hesaplanır.${id?` Mesai ve ücret ayarlarındaki değişiklik ${ayAdi(ayKey(today())<BASLANGIC_AY?BASLANGIC_AY:ayKey(today()))} ayından itibaren geçerli olur; önceki aylar eski ayarla kalır.`:''}</div>
+  openSheet(`<h2>${id?'Şube ayarları':'Yeni şube'}</h2><div class="sub">Vardiya renkleri ve fazla mesai bu ayarlara göre hesaplanır.${id?` Mesai, ücret, kurye paket fiyatı ve ödeme dönemlerindeki değişiklik ${ayAdi(ayKey(today())<BASLANGIC_AY?BASLANGIC_AY:ayKey(today()))} ayından itibaren geçerli olur; önceki aylar eski ayarla kalır.`:''}</div>
    <label class="field"><span>Şube adı</span><input id="sAd" value="${esc(s.ad)}" placeholder="ALTINKALE" style="text-transform:uppercase" autocapitalize="characters"></label>
    <div class="fgrid"><label class="field"><span>Açılış</span><input id="sAc" inputmode="numeric" value="${esc(s.acilis)}"></label><label class="field"><span>Kapanış</span><input id="sKa" inputmode="numeric" value="${esc(s.kapanis)}"></label>${/legends/i.test(s.ad||'')||s.sonSaat?`<label class="field"><span>Saat listesi son saati</span><input id="sSon" inputmode="numeric" placeholder="örn. 02:30" value="${esc(s.sonSaat||'')}"></label>`:''}
    <label class="field"><span>Günlük mesai (sa)</span><input id="sGu" inputmode="decimal" value="${s.gunluk}"></label><div class="note" style="align-self:end;margin:0 0 14px">Haftalık mesai otomatik: günlük × 6</div></div>
@@ -3141,24 +3165,42 @@ function subePanel(id){const s=id?sube(id):{...VARSAYILAN,ad:''};
    <p class="note" style="margin:4px 0 0">Sabit: şubedeki herkes aynı saat ücretiyle (örn. 125, 165). Maaşına göre: maaş ÷ 30 ÷ 9, küsurat atılır; kişi ödeme penceresinden tek tek "Elle yaz" ile saat ücretini kendin yazabilirsin.</p>
    <label class="field" id="sUcW"><span>Saat ücreti (₺)</span><input id="sUc" inputmode="decimal" value="${s.fmUcret}"></label>
    <span class="lbl">Fazla mesai dönemi</span><div class="seg" id="sDon"><button data-v="ay" class="${s.fmDonem!=='hafta'?'on':''}">Takvim ayı</button><button data-v="hafta" class="${s.fmDonem==='hafta'?'on':''}">Haftalık</button></div>
-   <p class="note" style="margin-top:4px">Haftalık: pazartesisi o ayda olan haftalar sayılır. Örnek Eylül 2026: 7 Eylül – 4 Ekim. Rapor, izin ve bordro günü her iki durumda da takvim ayına göredir.</p><div id="sErr"></div>
+   <p class="note" style="margin-top:4px">Haftalık: pazartesisi o ayda olan haftalar sayılır. Örnek Eylül 2026: 7 Eylül – 4 Ekim. Rapor, izin ve bordro günü her iki durumda da takvim ayına göredir.</p>
+   <span class="lbl">Yakın / uzak paket var mı?</span><div class="seg" id="sYu"><button data-v="0" class="${s.paketYakinUzak?'':'on'}">Hayır</button><button data-v="1" class="${s.paketYakinUzak?'on':''}">Evet</button></div>
+   <div class="fgrid" id="sPkTek"><label class="field"><span>Paket fiyatı (₺)</span><input id="sPk" inputmode="decimal" value="${s.paketFiyat||''}" placeholder="örn. 45"></label></div>
+   <div class="fgrid" id="sPkYu"><label class="field"><span>Yakın paket fiyatı (₺)</span><input id="sPy" inputmode="decimal" value="${s.paketYakin||''}"></label><label class="field"><span>Uzak paket fiyatı (₺)</span><input id="sPu" inputmode="decimal" value="${s.paketUzak||''}"></label></div>
+   <p class="note" style="margin:0 0 10px">Paket başı çalışan kuryelerin ödemesi bu fiyatla hesaplanır. Fiyatı değiştirirseniz bu ay ve sonrası için geçerli olur; önceki aylar eski fiyatla kalır.${id&&paketGecmisYazi(id)?' Geçmiş: '+esc(paketGecmisYazi(id)):''}</p>
+   <span class="lbl">Kurye ödeme dönemleri</span><div id="sDnm"></div>
+   <p class="note" style="margin:4px 0 0">Dönemler ayın sabit günleridir; son dönem ayın son gününe kadar sürer. Değişiklik bu ay ve sonrası için geçerli olur.</p><div id="sErr"></div>
    <div class="row2"><button class="btn grow" id="sNo">Vazgeç</button><button class="btn primary grow" id="sOk">Kaydet</button></div>
    ${id&&isIsveren()?`<div class="row2"><button class="btn danger grow" id="sSil">Şubeyi sil</button></div>`:''}`,sh=>{
    const ss=byId('sSil');if(ss)ss.onclick=()=>subeSil(id,ss,byId('sErr'));
    
    const yb=sh.querySelectorAll('#sYon button');const tog=()=>byId('sUcW').hidden=sh.querySelector('#sYon .on').dataset.v==='maas';yb.forEach(b=>b.onclick=()=>{yb.forEach(x=>x.classList.remove('on'));b.classList.add('on');tog();});tog();
    const db_=sh.querySelectorAll('#sDon button');db_.forEach(b=>b.onclick=()=>{db_.forEach(x=>x.classList.remove('on'));b.classList.add('on');});
+   let yuD=!!s.paketYakinUzak;const yuTog=()=>{byId('sPkTek').hidden=yuD;byId('sPkYu').hidden=!yuD;};
+   sh.querySelectorAll('#sYu button').forEach(b=>b.onclick=()=>{yuD=b.dataset.v==='1';sh.querySelectorAll('#sYu button').forEach(q=>q.classList.toggle('on',q===b));yuTog();});yuTog();
+   // Dönemler: sadece bitiş günleri düzenlenir (başlangıç öncekinin ertesi günü); son dönem hep "son gün".
+   let donE=(Array.isArray(s.odemeDonemleri)&&s.odemeDonemleri.length?s.odemeDonemleri:VARSAYILAN.odemeDonemleri).filter(d=>+d.e>0).map(d=>+d.e);
+   const donCiz=()=>{let b=1;let h='';donE.forEach((e,i)=>{h+=`<div class="row2" style="align-items:center;margin-bottom:6px"><span style="min-width:48px">${b} –</span><input data-i="${i}" class="sDe" inputmode="numeric" value="${e}" style="max-width:80px"><button class="mini" data-x="${i}" type="button">Sil</button></div>`;b=(+e||0)+1;});
+     h+=`<div class="row2" style="align-items:center;margin-bottom:6px"><span style="min-width:48px">${b} –</span><span>son gün</span></div><button class="mini" id="sDnmEkle" type="button">+ Dönem ekle</button>`;byId('sDnm').innerHTML=h;
+     byId('sDnm').querySelectorAll('.sDe').forEach(el=>el.onchange=()=>{donE[+el.dataset.i]=parseInt(el.value,10)||0;donCiz();});
+     byId('sDnm').querySelectorAll('[data-x]').forEach(el=>el.onclick=()=>{donE.splice(+el.dataset.x,1);donCiz();});
+     byId('sDnmEkle').onclick=()=>{const son=donE.length?donE[donE.length-1]:0;donE.push(Math.min(son+5,29));donCiz();};};donCiz();
    byId('sNo').onclick=closeSheet;byId('sOk').onclick=()=>{const ad=subeAdBuyuk(byId('sAd').value),ac=normTime(byId('sAc').value),ka=normTime(byId('sKa').value);
      if(!ad||!ac||!ka){byId('sErr').innerHTML='<div class="confirm">Şube adı, açılış ve kapanış saati gerekli (örn. 11:00 ve 00:30).</div>';return;}
      const gu=sayi(byId('sGu').value);if(!(gu>0&&gu<=16)){byId('sErr').innerHTML='<div class="confirm">Günlük mesai 1–16 saat arasında olmalı (örn. 8,5).</div>';return;}
      const sid=id||slug(ad);if(!id&&S.subeler[sid]){byId('sErr').innerHTML='<div class="confirm">Bu isimde bir şube var.</div>';return;}
      const sonEl=byId('sSon');const sonRaw=sonEl?sonEl.value.trim():(s.sonSaat||'');const son=sonRaw?normTime(sonRaw):'';if(sonRaw&&!son){byId('sErr').innerHTML='<div class="confirm">Saat listesi son saati geçersiz (örn. 02:30) ya da boş bırakın.</div>';return;}
      if(son){let t=tnum(son);const op=tnum(ac);while(t<=op)t+=24;if(t-op>SON_SAAT_AZAMI){byId('sErr').innerHTML=`<div class="confirm">Saat listesi son saati açılıştan en fazla ${SON_SAAT_AZAMI} saat sonra olabilir (örn. 02:30).</div>`;return;}}
-     const body={ad,acilis:ac,kapanis:ka,sonSaat:son,gunluk:sayi(byId('sGu').value)||8.5,fmYontem:sh.querySelector('#sYon .on').dataset.v,fmUcret:sayi(byId('sUc').value),fmDonem:sh.querySelector('#sDon .on').dataset.v};
+     donE=donE.map(e=>parseInt(e,10)||0);if(donE.some((e,i)=>e<1||e>29||(i&&e<=donE[i-1]))){byId('sErr').innerHTML='<div class="confirm">Ödeme dönemlerinin bitiş günleri 1–29 arasında ve küçükten büyüğe olmalı (örn. 15; ya da 10, 20).</div>';return;}
+     const pkT=sayi(byId('sPk').value),pkY=sayi(byId('sPy').value),pkU=sayi(byId('sPu').value);if([pkT,pkY,pkU].some(v=>!(v>=0))){byId('sErr').innerHTML='<div class="confirm">Paket fiyatı 0 ya da daha büyük bir sayı olmalı.</div>';return;}
+     const donB=[];{let b=1;donE.forEach(e=>{donB.push({b,e});b=e+1;});donB.push({b,e:0});}
+     const body={ad,acilis:ac,kapanis:ka,sonSaat:son,gunluk:sayi(byId('sGu').value)||8.5,fmYontem:sh.querySelector('#sYon .on').dataset.v,fmUcret:sayi(byId('sUc').value),fmDonem:sh.querySelector('#sDon .on').dataset.v,paketYakinUzak:yuD,paketFiyat:pkT,paketYakin:pkY,paketUzak:pkU,odemeDonemleri:donB};
      if(id)Object.assign(body,ayarGecmisYama(id,body));
      sirayla('s'+sid,()=>{arka(setDoc(doc(db,'subeler',sid),body,{merge:true}));});closeSheet();toast(id?'Şube ayarları kaydedildi.':`${ad} şubesi eklendi.`);};});}
 /* ================= Excel'den çizelge aktarma (işveren) ================= */
-const XKOD={'HAF. İZİN':'HT','HAF.İZİN':'HT','HAFTALIK İZİN':'HT','HAFTA TATİLİ':'HT','İZİN':'HT','ÜCR. İZİN':'UI','ÜCR.İZİN':'UI','ÜCRETSİZ İZİN':'UI','YILLIK İZİN':'YI','YILLIK':'YI','RAPOR':'R','RAPORLU':'R','BAYRAM':'B','DİĞER':'D'};
+const XKOD={'HAF. İZİN':'HT','HAF.İZİN':'HT','HAFTALIK İZİN':'HT','HAFTA TATİLİ':'HT','İZİN':'HT','ÜCR. İZİN':'UI','ÜCR.İZİN':'UI','ÜCRETSİZ İZİN':'UI','YILLIK İZİN':'YI','YILLIK':'YI','RAPOR':'R','RAPORLU':'R','BAYRAM':'B','DİĞER':'D','PART BOŞ':'CG','PART BOS':'CG','ÇALIŞMA GÜNÜ DEĞİL':'CG','ÇALIŞMA GÜNÜ DEĞIL':'CG','CALISMA GUNU DEGIL':'CG'};
 function xSerialTarih(v){if(typeof v!=='number'||v<20000)return null;const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');}
 function cikisBildirimMetni(p){const t=(p.cikis||'').split('-');const tar=t.length===3?`${t[2]}.${t[1]}.${t[0]}`:'';const sid=(p.sgkSube&&p.sgkSube!==SGK_YOK)?p.sgkSube:(p.anaSube||'');
   const sk=p.sekil==='Part'?'Part time':'Tam zamanlı';
