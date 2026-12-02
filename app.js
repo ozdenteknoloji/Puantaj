@@ -114,7 +114,7 @@ window.addEventListener('beforeunload',e=>{if(KAYIT.n>0){e.preventDefault();e.re
 /* ================= Sürüm kontrolü =================
    sistem/surum.min: kayıt yapabilecek en eski uygulama sürümü. İşveren yeni sürümü açınca min yükselir; eski sürümle açık kalan
    telefonlar yazamaz, "yenileyin" ekranı görür (eski kodun hatalı kayıt yapması engellenir). Her yayında APP_SURUM bir artırılır. */
-const APP_SURUM=281;
+const APP_SURUM=282;
 /* ================= Durum ================= */
 const S={subeAdlari:{},user:null,me:null,meYuklendi:false,kurulumVar:null,subeler:{},subeIds:[],subeId:null,personel:[],haftalar:{},aylar:{},
   loaded:{personel:false,haftalar:false},tab:'cizelge',hafta:null,ay:null,
@@ -2681,7 +2681,7 @@ function odToplam(L){return L.reduce((t,x)=>{const h=x.hes;t.hak+=(h.pb?0:h.hak)
 async function odemeGorseli(V,L,sade){try{await document.fonts.ready;}catch(e){}const T=MUH_TEMA.klasik;
   const tmp=document.createElement('canvas').getContext('2d');const F=(w,s)=>`${w} ${s}px Figtree,system-ui,sans-serif`;const olc=(t,f)=>{tmp.font=f;return tmp.measureText(String(t)).width;};
   // Bayramda çalışılan gün hak edişe +1 gün ücret ekler: ödeme listesinde gün "30+1" yazılır (neden fazla olduğu belli olsun).
-  const gunY=x=>x.hes.saat?fmt(x.hes.saatSayi)+' sa':x.hes.esnaf||x.hes.maasYok?'—':String(x.sol.hakGun!=null?x.sol.hakGun:x.sol.gun)+(!x.hes.pb&&x.sol.bayram>0?`+${fmt(x.sol.bayram)}`:'');const t2=v=>Math.abs(v||0)>0.004?tl(v):'';
+  const gunY=x=>x.hes.saat?fmt(x.hes.saatSayi)+' sa':x.hes.esnaf||x.hes.pb?'':x.hes.maasYok?'—':String(x.sol.hakGun!=null?x.sol.hakGun:x.sol.gun)+(!x.hes.pb&&x.sol.bayram>0?`+${fmt(x.sol.bayram)}`:'');const t2=v=>Math.abs(v||0)>0.004?tl(v):'';
   // Maaş farkı: veri girişindeki maaş farkı (elden bayram ücreti, yol desteği, kesinti…) + ek ödeme / kesinti. Sadece birinde varsa sütun çıkar.
   const mfY=h=>(h.mfVeri||0)+(h.ekOd||0);const mfVar=!sade&&L.some(x=>Math.abs(mfY(x.hes))>0.004);
   const ppVar=!sade&&L.some(x=>Math.abs(x.hes.paketPrimi||0)>0.004),cpVar=!sade&&L.some(x=>Math.abs(x.hes.ciroPrimi||0)>0.004);
