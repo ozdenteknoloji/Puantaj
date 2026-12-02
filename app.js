@@ -114,7 +114,7 @@ window.addEventListener('beforeunload',e=>{if(KAYIT.n>0){e.preventDefault();e.re
 /* ================= Sürüm kontrolü =================
    sistem/surum.min: kayıt yapabilecek en eski uygulama sürümü. İşveren yeni sürümü açınca min yükselir; eski sürümle açık kalan
    telefonlar yazamaz, "yenileyin" ekranı görür (eski kodun hatalı kayıt yapması engellenir). Her yayında APP_SURUM bir artırılır. */
-const APP_SURUM=278;
+const APP_SURUM=279;
 /* ================= Durum ================= */
 const S={subeAdlari:{},user:null,me:null,meYuklendi:false,kurulumVar:null,subeler:{},subeIds:[],subeId:null,personel:[],haftalar:{},aylar:{},
   loaded:{personel:false,haftalar:false},tab:'cizelge',hafta:null,ay:null,
@@ -189,7 +189,11 @@ function sube(id){const o=Object.assign({},VARSAYILAN,S.subeler[id||S.subeId]||{
 // Hesaba giren şube ayarları aya göre: ayarGecmis {"2026-11": {gunluk, fmUcret, …}} = "o aydan itibaren". Ayar değişince önceki aylar eski ayarla kalır.
 const AYAR_ALANLARI=['gunluk','fmYontem','fmUcret','fmDonem','paketYakinUzak','paketFiyat','paketYakin','paketUzak','odemeDonemleri'];
 const PAKET_ALANLARI=['paketYakinUzak','paketFiyat','paketYakin','paketUzak','odemeDonemleri'];// geçmişte kaydı olmayan aylar eski (varsayılan) düzenle hesaplanır, bugünkü fiyat geriye işlemez
-function subeAyari(id,ak){const sb=sube(id);const g=sb.ayarGecmis;if(!g||!ak)return sb;const k=Object.keys(g).filter(x=>x<=ak).sort().pop();if(!k)return sb;const r={...sb,...Object.fromEntries(PAKET_ALANLARI.map(f=>[f,VARSAYILAN[f]])),...g[k]};r.haftalik=Math.round(r.gunluk*6*100)/100;return r;}
+function subeAyari(id,ak){const sb=sube(id);const g=sb.ayarGecmis;if(!g||!ak)return sb;const k=Object.keys(g).filter(x=>x<=ak).sort().pop();if(!k)return sb;const r={...sb,...Object.fromEntries(PAKET_ALANLARI.map(f=>[f,VARSAYILAN[f]])),...g[k]};
+  // Paket fiyatı ilk kez girildiyse, ondan önceki aylar da o ilk fiyatla hesaplanır (öncesinde zaten fiyat yoktu); sonraki değişiklikler geriye işlemez.
+  const fiyatVar=o=>sayi(o.paketFiyat)>0||sayi(o.paketYakin)>0||sayi(o.paketUzak)>0;
+  if(!fiyatVar(r)){const ilk=Object.keys(g).sort().find(x=>g[x]&&fiyatVar(g[x]));if(ilk)PAKET_ALANLARI.forEach(f=>{if(g[ilk][f]!==undefined)r[f]=g[ilk][f];});}
+  r.haftalik=Math.round(r.gunluk*6*100)/100;return r;}
 // Kurye ödeme dönemleri: ayın sabit günleri (örn. 1–15, 16–son gün). e=0 ya da ay sonunu aşan bitiş = ayın son günü.
 function odemeDonemleri(sb,ak){const y=+ak.slice(0,4),m=+ak.slice(5);const son=new Date(y,m,0).getDate();const L=Array.isArray(sb.odemeDonemleri)&&sb.odemeDonemleri.length?sb.odemeDonemleri:VARSAYILAN.odemeDonemleri;const out=[];
   L.forEach(d=>{const b=+d.b;if(!(b>=1)||b>son)return;let e=+d.e;if(!(e>0)||e>son)e=son;if(e<b)return;out.push({b,e,ad:`${b}–${e} ${AY[m-1]}`,tarih:ak+'-'+String(e).padStart(2,'0')});});return out;}
