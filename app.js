@@ -114,7 +114,7 @@ window.addEventListener('beforeunload',e=>{if(KAYIT.n>0){e.preventDefault();e.re
 /* ================= Sürüm kontrolü =================
    sistem/surum.min: kayıt yapabilecek en eski uygulama sürümü. İşveren yeni sürümü açınca min yükselir; eski sürümle açık kalan
    telefonlar yazamaz, "yenileyin" ekranı görür (eski kodun hatalı kayıt yapması engellenir). Her yayında APP_SURUM bir artırılır. */
-const APP_SURUM=277;
+const APP_SURUM=278;
 /* ================= Durum ================= */
 const S={subeAdlari:{},user:null,me:null,meYuklendi:false,kurulumVar:null,subeler:{},subeIds:[],subeId:null,personel:[],haftalar:{},aylar:{},
   loaded:{personel:false,haftalar:false},tab:'cizelge',hafta:null,ay:null,
@@ -3175,10 +3175,10 @@ function subePanel(id){const s=id?sube(id):{...VARSAYILAN,ad:''};
    <span class="lbl">Yakın / uzak paket var mı?</span><div class="seg" id="sYu"><button data-v="0" class="${s.paketYakinUzak?'':'on'}">Hayır</button><button data-v="1" class="${s.paketYakinUzak?'on':''}">Evet</button></div>
    <div class="fgrid" id="sPkTek"><label class="field"><span>Paket fiyatı (₺)</span><input id="sPk" inputmode="decimal" value="${s.paketFiyat||''}" placeholder="örn. 45"></label></div>
    <div class="fgrid" id="sPkYu"><label class="field"><span>Yakın paket fiyatı (₺)</span><input id="sPy" inputmode="decimal" value="${s.paketYakin||''}"></label><label class="field"><span>Uzak paket fiyatı (₺)</span><input id="sPu" inputmode="decimal" value="${s.paketUzak||''}"></label></div>
-   <p class="note" style="margin:0 0 10px">Paket başı çalışan kuryelerin ödemesi bu fiyatla hesaplanır. Fiyatı değiştirirseniz aşağıda seçtiğiniz aydan (varsayılan bu ay) itibaren geçerli olur; önceki aylar eski fiyatla kalır.${id&&paketGecmisYazi(id)?' Geçmiş: '+esc(paketGecmisYazi(id)):''}</p>
+   <p class="note" style="margin:0 0 10px">Paket başı çalışan kuryelerin ödemesi bu fiyatla hesaplanır. Fiyatı ve dönemleri değiştirirseniz bu ay ve sonrası için geçerli olur; önceki aylar eski fiyatla kalır.${id&&paketGecmisYazi(id)?' Geçmiş: '+esc(paketGecmisYazi(id)):''}</p>
    <span class="lbl">Kurye ödeme dönemleri</span><div id="sDnm"></div>
-   ${id?`<label class="field" style="margin-top:10px"><span>Paket fiyatı ve ödeme dönemleri şu aydan itibaren geçerli</span><select id="sPkAy">${(()=>{const bu=ayKey(today())<BASLANGIC_AY?BASLANGIC_AY:ayKey(today());const o=[];for(let k=bu;k>=BASLANGIC_AY&&o.length<8;k=ayKaydir(k,-1))o.push(k);return o.map(k=>`<option value="${k}">${ayAdi(k)}${k===bu?' (bu ay)':''}</option>`).join('');})()}</select></label>`:''}
-   <p class="note" style="margin:4px 0 0">Dönemler ayın sabit günleridir; son dönem ayın son gününe kadar sürer.</p><div id="sErr"></div>
+
+   <p class="note" style="margin:4px 0 0">Dönemler ayın sabit günleridir; son dönem ayın son gününe kadar sürer. Değişiklik bu ay ve sonrası için geçerli olur.</p><div id="sErr"></div>
    <div class="row2"><button class="btn grow" id="sNo">Vazgeç</button><button class="btn primary grow" id="sOk">Kaydet</button></div>
    ${id&&isIsveren()?`<div class="row2"><button class="btn danger grow" id="sSil">Şubeyi sil</button></div>`:''}`,sh=>{
    const ss=byId('sSil');if(ss)ss.onclick=()=>subeSil(id,ss,byId('sErr'));
