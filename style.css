@@ -442,7 +442,7 @@ table.vg2 td.bi input[data-c="0"]{width:100px;min-width:0}
 table.vg2 td.bi input[data-c="1"]{width:240px;min-width:0}
 table.vg2 td.bi input[data-c="3"]{width:112px;min-width:0}
 table.vg2 td.bi select{width:auto;max-width:none}
-table.vg2 td.bi input[data-c="4"]{width:100%;min-width:180px}
+table.vg2 td.bi input[data-c="4"]{width:100%;min-width:180px;max-width:none}
 table.vg2 th:nth-child(6),table.vg2 td:nth-child(6){width:100%}
 table.vg2 td.dur .chip{font-weight:700}
 /* Veri girişi: satır numarası sütunu, seçim çubuğu */
